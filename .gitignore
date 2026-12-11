@@ -1,0 +1,63 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+**/credentials/
+**/secrets/
+**/*credentials*.json
+**/*credential-export*.json
+
+# Python
+**/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node.js
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Project-local runtime, n8n state, caches, generated data
+.runtime/*
+!.runtime/.gitkeep
+storage/*
+!storage/.gitkeep
+**/database.sqlite
+**/database.sqlite-*
+*.sqlite
+*.sqlite3
+*.db
+**/generated/
+**/artifacts/
+**/exports/
+
+# Logs, temporary files, and build output
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+dist/
+build/
+coverage/
+
+# IDE and operating system noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

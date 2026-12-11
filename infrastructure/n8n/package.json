@@ -1,0 +1,12 @@
+{
+  "name": "gaming-newsroom-n8n",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Project-local n8n runtime for AI Gaming Newsroom V2",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "n8n": "2.50.9"
+  }
+}

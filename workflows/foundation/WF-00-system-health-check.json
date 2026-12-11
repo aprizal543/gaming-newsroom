@@ -1,0 +1,154 @@
+{
+  "name": "WF-00 — System Health Check",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4319c0bd-cc8a-4cf1-aed8-6de55eac9a0a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8000/api/v1/health/live",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "f87e0505-74a6-4f40-902b-f8142c9581e8",
+      "name": "Check Liveness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [480, 200],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aef79ee7-8345-4b0d-9646-c3ba288495d4",
+              "name": "endpoint",
+              "value": "liveness",
+              "type": "string"
+            },
+            {
+              "id": "389e3d9f-498a-44f8-990f-bbb79d527d1f",
+              "name": "http_status",
+              "value": "={{ $json.statusCode ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "6e66b598-e1b3-4f08-87d6-51ee91428f16",
+              "name": "result",
+              "value": "={{ $json.statusCode === 200 && $json.body?.status === 'alive' ? 'PASS' : 'FAIL' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": { "includeOtherFields": false }
+      },
+      "id": "0929eecb-e116-4774-b8bc-b30389a8f297",
+      "name": "Validate Liveness",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [740, 200]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8000/api/v1/health/ready",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "7f35d2b8-1c9b-49cf-a967-d0026e2581f3",
+      "name": "Check Readiness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [480, 400],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e34ad18f-970c-4a98-9971-4a96642dbd9b",
+              "name": "endpoint",
+              "value": "readiness",
+              "type": "string"
+            },
+            {
+              "id": "d783f59c-3bfe-49f9-9367-ec8398bdbef8",
+              "name": "http_status",
+              "value": "={{ $json.statusCode ?? 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "5d669b73-7cb4-485a-a808-df400a50cfb1",
+              "name": "result",
+              "value": "={{ $json.statusCode === 200 && $json.body?.status === 'ready' ? 'PASS' : 'FAIL' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": { "includeOtherFields": false }
+      },
+      "id": "31b28950-8336-4d90-864d-fc7dac37a38a",
+      "name": "Validate Readiness",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [740, 400]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Check Liveness", "type": "main", "index": 0 },
+          { "node": "Check Readiness", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Check Liveness": {
+      "main": [
+        [{ "node": "Validate Liveness", "type": "main", "index": 0 }],
+        [{ "node": "Validate Liveness", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Readiness": {
+      "main": [
+        [{ "node": "Validate Readiness", "type": "main", "index": 0 }],
+        [{ "node": "Validate Readiness", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "65d21ad4-acf8-4d73-b75e-9a635029856e",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

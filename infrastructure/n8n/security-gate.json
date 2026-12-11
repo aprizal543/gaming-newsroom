@@ -1,0 +1,9 @@
+{
+  "candidate": "n8n@2.50.9",
+  "checked_at": "2026-12-11",
+  "status": "BLOCKED",
+  "reason": "npm audit reports 163 vulnerable package entries (32 critical, 76 high, 53 moderate, 2 low). npm audit fix --dry-run reported the same counts and proposed no safe dependency changes.",
+  "installation_allowed": false,
+  "execution_allowed": false,
+  "review_required": "Select a patched npm-published n8n release and repeat metadata, advisory, audit, and compatibility gates. Do not bypass this gate with --force or package overrides."
+}
