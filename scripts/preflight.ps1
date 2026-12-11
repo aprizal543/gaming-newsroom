@@ -23,7 +23,7 @@ foreach ($driveLetter in @('C', 'D')) {
     Write-Output "Drive ${driveLetter}: $freeGiB GiB free; minimum $minimum GiB: $result"
 }
 
-foreach ($port in @(5678, 8000, 5432, 5173)) {
+foreach ($port in @(4200, 4173, 5173, 8000, 5432, 5433, 5678)) {
     $listeners = @(Get-ListeningConnections $port)
     if ($listeners.Count -eq 0) { Write-Output "Port ${port}: FREE" }
     else {

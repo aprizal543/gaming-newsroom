@@ -28,6 +28,29 @@ def test_live_health_is_independent_of_database() -> None:
     assert re.fullmatch(r"[A-Za-z0-9._-]{1,128}", response.headers["X-Request-ID"])
 
 
+def test_development_dashboard_origin_can_read_health_endpoints() -> None:
+    with TestClient(create_app(make_settings(app_env="development"))) as client:
+        response = client.get(
+            "/api/v1/health/live",
+            headers={"Origin": "http://127.0.0.1:5173"},
+        )
+
+    assert response.status_code == 200
+    assert response.headers["Access-Control-Allow-Origin"] == "http://127.0.0.1:5173"
+    assert "Access-Control-Allow-Credentials" not in response.headers
+
+
+def test_untrusted_dashboard_origin_is_not_allowed() -> None:
+    with TestClient(create_app(make_settings(app_env="development"))) as client:
+        response = client.get(
+            "/api/v1/health/live",
+            headers={"Origin": "https://example.com"},
+        )
+
+    assert response.status_code == 200
+    assert "Access-Control-Allow-Origin" not in response.headers
+
+
 def test_readiness_fails_when_database_is_not_configured() -> None:
     with TestClient(create_app(make_settings())) as client:
         response = client.get("/api/v1/health/ready")
@@ -109,3 +132,20 @@ def test_not_found_uses_safe_error_envelope() -> None:
             "request_id": response.headers["X-Request-ID"],
         }
     }
+
+
+def test_automation_mutations_are_disabled_without_authentication() -> None:
+    with TestClient(create_app(make_settings())) as client:
+        responses = [
+            client.post("/api/v1/workflows/WF-00/runs", headers={"Idempotency-Key": "test"}),
+            client.post("/api/v1/workflow-runs/00000000-0000-0000-0000-000000000001/cancel"),
+            client.patch(
+                "/api/v1/schedules/00000000-0000-0000-0000-000000000001", json={"is_enabled": True}
+            ),
+        ]
+
+    assert [response.status_code for response in responses] == [403, 403, 403]
+    assert all(
+        response.json()["error"]["message"] == "Automation mutations are disabled"
+        for response in responses
+    )

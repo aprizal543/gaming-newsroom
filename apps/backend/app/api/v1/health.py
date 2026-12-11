@@ -44,11 +44,7 @@ def ready_health(request: Request, response: Response) -> HealthResponse:
             dependencies={"database": "unavailable"},
         )
 
-    if (
-        ping != 1
-        or database_name != "gaming_newsroom_db"
-        or role_name != "gaming_newsroom_app"
-    ):
+    if ping != 1 or database_name != "gaming_newsroom_db" or role_name != "gaming_newsroom_app":
         response.status_code = 503
         return HealthResponse(
             status="not_ready",

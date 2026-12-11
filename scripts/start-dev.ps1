@@ -1,9 +1,10 @@
-param([int] $StartupTimeoutSeconds = 20)
+param([int] $StartupTimeoutSeconds = 20, [switch] $IncludeAutomation)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
 
 & (Join-Path $PSScriptRoot 'start-backend.ps1') -StartupTimeoutSeconds $StartupTimeoutSeconds
-Write-Warning 'Backend is running. Workflow orchestration is unavailable: n8n is inactive and Prefect is blocked by the dependency security gate.'
-exit 2
+& (Join-Path $PSScriptRoot 'start-dashboard.ps1') -StartupTimeoutSeconds $StartupTimeoutSeconds
+if ($IncludeAutomation) { & (Join-Path $PSScriptRoot 'start-automation.ps1') }
+Write-Output 'Backend and dashboard are running on loopback. Native automation is opt-in; APScheduler remains inactive.'

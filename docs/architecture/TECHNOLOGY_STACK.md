@@ -1,39 +1,38 @@
 # Technology Stack
 
-## Current implemented foundation
+## Active M0.2 foundation
 
-| Area | Technology | State |
+| Layer | Technology | State |
 |---|---|---|
-| OS/runtime | Windows 11 native | Active local target; no Docker/WSL/Kubernetes |
-| API | Python 3.12 + FastAPI + Uvicorn | Implemented and regression-tested |
-| Configuration | Pydantic Settings | Implemented |
-| Persistence | SQLAlchemy + Psycopg + PostgreSQL 17 | Backend configured; project database remains unprovisioned |
-| Migrations | Alembic | Present; live migration awaits project database |
-| HTTP client | HTTPX | Backend dependency; future workflow use is not yet implemented |
-| Python tooling | uv, pytest, Ruff | Backend lock and tests active |
-| JavaScript runtime | Node.js 24 LTS portable | Project-local, retained for future dashboard work |
+| OS | Windows 11 native | Active local environment |
+| Backend API | Python 3.12, FastAPI, Uvicorn, Pydantic Settings | Active, existing regression tests retained |
+| Domain persistence | SQLAlchemy, Psycopg, Alembic, PostgreSQL 17 | Project DB/role live-verified at Alembic head; durable run/attempt/task/event state and read APIs implemented |
+| HTTP | HTTPX + stdlib urllib in the WF-00 runtime | Existing HTTPX backend dependency; health workflow uses explicit loopback urllib with timeout and schema checks |
+| Scheduler | APScheduler 3.11.3 candidate | Security gate BLOCKED; not in Python lock/environment |
+| Dashboard | React 19, TypeScript 7, Vite 8, Tailwind 4 | Project-local prototype, exact pnpm lock; live workflow reads, writes disabled |
+| UI primitives | Radix Dialog, Lucide React, Recharts | Project-local exact dependencies; audited |
+| Frontend test | Vitest, Testing Library, Playwright | Unit and browser tests present; Chromium under ignored `.runtime` |
+| Tooling | uv, pytest, Ruff, pnpm 10.26.2 | Project-local process PATH/caches; no global changes |
 
-## Workflow orchestration decision
+## Historical orchestrator candidates
 
-| Candidate | State | Notes |
+| Candidate | Status | Evidence |
 |---|---|---|
-| n8n 2.50.9 native npm | Inactive historical candidate; do not install or run | Exact lock audit recorded 163 vulnerable package entries. n8n 3+ is not published to npm, and the npm distribution is deprecated. Preserve its WF-00 JSON, package lock and `security-gate.json` only as history. |
-| Prefect 3.9.7 | Resolved/audited only; adoption blocked | Python 3.12 and Windows-compatible candidate. Isolated lock resolves 111 packages; OSV audit found four unresolved records on `orjson==3.13.0`, a transitive dependency. No runtime installed or started. |
-| APScheduler | Not installed; fallback under consideration | Smaller scheduler, but application would need to own durable run/task history, retries, approval, and observability. |
-| n8n Cloud | Not used | Hosted and paid/vendor-dependent; outside this milestone's constraints. |
+| n8n native 2.50.9 | Inactive, never installed/executed | Historical audit counted 163 vulnerable package entries; security/lifecycle gate remains recorded. |
+| Prefect 3.9.7 | Inactive, resolver/audit only | M0.1 found unresolved orjson findings; prior report preserved. |
+| APScheduler 3.11.3 | Blocked, not added to dependencies | Upstream HIGH GHSA-2r6w-vc63-g3hx covers 3.x persistent job stores through 3.11.3; no patch found. |
+| n8n Cloud | Not used | Hosted/vendor-dependent, outside local-first scope. |
 
-See [orchestrator assessment](../milestones/M0_1_ORCHESTRATOR_ASSESSMENT.md), [ADR-005](../decisions/ADR-005-ORCHESTRATOR-REASSESSMENT.md), and [M0.1 blockers](../milestones/M0_1_BLOCKER_REGISTER.md).
+See [ADR-006](../decisions/ADR-006-LIGHTWEIGHT-AUTOMATION.md) for assessment and trade-offs.
 
-## Intentionally deferred
+## Deferred
 
-Trafilatura, BeautifulSoup, Gemini APIs, image generation, React/TypeScript, Cloudflare R2, and CMS integrations remain uninstalled until their milestone scopes are approved and designed.
+Trafilatura, BeautifulSoup, Gemini APIs, image generation, CMS publishing, Cloudflare R2, and production authentication are not installed or implemented in M0.2.
 
-## Official documentation and evidence
+## References
 
 - [FastAPI](https://fastapi.tiangolo.com/), [uv](https://docs.astral.sh/uv/), [SQLAlchemy](https://docs.sqlalchemy.org/), [PostgreSQL 17](https://www.postgresql.org/docs/17/).
-- [Prefect 3.9.7 on PyPI](https://pypi.org/project/prefect/), [release history](https://github.com/PrefectHQ/prefect/releases), [Windows guide](https://github.com/PrefectHQ/prefect/blob/main/docs/v3/how-to-guides/self-hosted/server-windows.mdx), [local server guide](https://www.prefect.io/docs/v3/how-to-guides/self-hosted/server-cli), and [advisories](https://github.com/PrefectHQ/prefect/security/advisories).
-- [orjson critical vulnerability disclosure](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/) and [OSV record](https://osv.dev/vulnerability/CVE-2026-120506).
-- [APScheduler user guide](https://apscheduler.readthedocs.io/en/master/userguide.html), [PyPI](https://pypi.org/project/APScheduler/), [migration notes](https://apscheduler.readthedocs.io/en/master/migration.html).
-- [n8n npm deployment docs](https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/install-options/install-with-npm.md), [npm package notice](https://www.npmjs.com/package/n8n), [security advisories](https://github.com/n8n-io/n8n/security/advisories).
+- [APScheduler 3.x guide](https://apscheduler.readthedocs.io/en/3.x/userguide.html), [PyPI release metadata](https://pypi.org/project/APScheduler/), [upstream releases](https://github.com/agronholm/apscheduler/releases), [security advisories](https://github.com/agronholm/apscheduler/security/advisories).
+- [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind](https://tailwindcss.com/), [Playwright](https://playwright.dev/).
 
-Versions and security findings are time-sensitive. Recheck before changing any runtime candidate.
+Recheck exact versions and advisories before any runtime change.

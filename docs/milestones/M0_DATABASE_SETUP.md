@@ -1,33 +1,27 @@
 # Local PostgreSQL Provisioning
 
-The PostgreSQL 17 Windows service is already running. M0 does not change its configuration or reuse another project's database. The provisioner creates only the project-specific `gaming_newsroom_owner`, `gaming_newsroom_app`, and `gaming_newsroom_db` objects, and exits before mutation if a target role or database already exists.
+This guide provisions only `gaming_newsroom_owner`, `gaming_newsroom_app`, and `gaming_newsroom_db`. It does not alter PostgreSQL configuration or any other project. The script intentionally requires an explicitly authorized PostgreSQL superuser: it creates the database with the NOLOGIN owner and creates the schema as that owner. A non-superuser route is not enabled because this workflow does not establish its role-membership safety.
 
-## Owner action required
+## Provision locally
 
-Run this from the repository root in an interactive PowerShell session with a PostgreSQL superuser or a role that has both `CREATEDB` and `CREATEROLE`. The script checks that capability before creating anything and temporarily uses `SET ROLE` to assign the isolated database/schema owners, then revokes those temporary memberships. Use the service's local loopback endpoint. The admin and app passwords are entered at hidden prompts and are not part of the command line or this repository.
-
-The temporary owner switch follows PostgreSQL 17's requirement that a user must be able to `SET ROLE` to a different database owner. See the [PostgreSQL 17 CREATE DATABASE reference](https://www.postgresql.org/docs/17/sql-createdatabase.html) and [GRANT reference](https://www.postgresql.org/docs/17/sql-grant.html).
+From the repository root, use an interactive PowerShell session. The administrator role name and password are entered locally; do not share credentials in chat. `\password` prompts for the app password using psql's password handling and does not interpolate plaintext into a SQL statement. It does not enforce a 32-character minimum; choose a strong unique password. The role flags are least privilege: owner is `NOLOGIN`, and both roles have `NOSUPERUSER NOCREATEDB NOCREATEROLE`.
 
 ```powershell
 $psql = 'D:\Program Files\PostgreSQL\17\bin\psql.exe'
-$adminRole = Read-Host 'Authorized PostgreSQL administrator role'
+$adminRole = Read-Host 'Authorized PostgreSQL superuser role'
 & $psql --no-psqlrc --host=127.0.0.1 --port=5432 --username=$adminRole --dbname=postgres --password --set=ON_ERROR_STOP=1 --file=scripts/provision-db.sql
 ```
 
-The script asks for a new `gaming_newsroom_app` password (minimum 32 characters) without echoing it. The database is owned by a `NOLOGIN` owner role; the application role receives `CONNECT` plus `USAGE` and `CREATE` on its isolated application schema, and cannot create databases or roles. Do not send either password through chat. If a target role or database already exists, the script exits without changing it; inspect only those project objects before deciding how to proceed. Since PostgreSQL cannot create a database inside a transaction, inspect the project objects if an interruption occurs after role creation.
+Preflight refuses to proceed if either target role exists or the target database exists. Provisioning is not transactional: if interrupted, do not blindly rerun. Inspect only these three project objects using the authorized administrator. If any partial target exists, stop and have the administrator review its ownership/dependencies; remove or repair only confirmed project-owned partial objects before rerunning. Never drop or alter unrelated objects. No temporary memberships are granted, so successful execution leaves none behind.
 
-## Configure the backend
+## Verify schema and migration compatibility
 
-If `.env` does not exist, copy the template without overwriting an existing local file:
+The schema is owned by `gaming_newsroom_owner`; `gaming_newsroom_app` gets only database `CONNECT` and schema `USAGE, CREATE`, with no database-level `CREATE`. Provision the schema before Alembic. The first revision is a no-op because a runtime role without database CREATE cannot execute `CREATE SCHEMA IF NOT EXISTS`, even when the schema already exists. Alembic then creates the version table and application tables under the app role's configured search path. The migration downgrade's `DROP SCHEMA` requires schema ownership and therefore must be run by the owner/admin; routine app-role upgrades do not require global administrative privileges.
 
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-Edit `DATABASE_URL` locally to use the application role and database. Percent-encode reserved URL characters in the password, and keep `.env` out of Git.
+After provisioning, configure the ignored local `.env` `DATABASE_URL` with the app role and URL-encoded password:
 
 ```text
 postgresql+psycopg://gaming_newsroom_app:<URL-ENCODED-PASSWORD>@127.0.0.1:5432/gaming_newsroom_db
 ```
 
-After provisioning, run `pg_isready` against loopback, verify `SELECT 1`, `current_database()` and `current_user` with the application role, then run `uv run alembic upgrade head` from `apps/backend`. The API readiness endpoint only returns ready for that exact database and role identity.
+From `apps/backend`, run `uv run alembic upgrade head`, then `uv run alembic current`. Verify as the app role that `current_database()` is `gaming_newsroom_db`, `current_user` is `gaming_newsroom_app`, and `SELECT 1` succeeds. Finally start the API by the project's local procedure and confirm readiness returns HTTP 200. Do not include credentials in Git or logs.

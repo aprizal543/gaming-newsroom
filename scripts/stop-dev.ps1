@@ -2,6 +2,20 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
 
+$dashboardNode = Get-ProjectPath '.runtime/node/node.exe'
+$dashboardState = Get-ProjectState 'dashboard'
+if ($null -eq $dashboardState) { Write-Output 'Dashboard: no project ownership record.' }
+elseif (-not (Get-Process -Id ([int]$dashboardState.process_id) -ErrorAction SilentlyContinue)) {
+    Remove-ProjectState 'dashboard'
+    Write-Output 'Dashboard: process already stopped; stale state removed.'
+}
+elseif (Test-OwnedService 'dashboard' $dashboardNode 'vite[/\\]bin[/\\]vite\.js.*--host 127\.0\.0\.1.*--port 5173') {
+    Stop-Process -Id ([int]$dashboardState.process_id) -Force
+    Remove-ProjectState 'dashboard'
+    Write-Output 'Dashboard: stopped project-owned process.'
+}
+else { Write-Warning 'Dashboard PID did not match project ownership metadata; left running.' }
+
 $backendPython = Get-ProjectPath 'apps/backend/.venv/Scripts/python.exe'
 $backendState = Get-ProjectState 'backend'
 if ($null -eq $backendState) { Write-Output 'Backend: no project ownership record.' }
@@ -45,3 +59,5 @@ elseif (Test-OwnedService 'n8n' $nodePath 'n8n[/\\]bin[/\\]n8n') {
     Write-Output 'n8n: stopped project-owned process.'
 }
 else { Write-Warning 'n8n PID did not match project ownership metadata; left running.' }
+
+& (Join-Path $PSScriptRoot 'stop-automation.ps1')

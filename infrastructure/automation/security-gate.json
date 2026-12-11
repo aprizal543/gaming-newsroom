@@ -1,0 +1,17 @@
+{
+  "candidate": "APScheduler",
+  "version": "3.11.3",
+  "reviewed_at": "2026-12-11",
+  "status": "BLOCKED",
+  "installation_allowed": false,
+  "execution_allowed": false,
+  "finding": {
+    "id": "GHSA-2r6w-vc63-g3hx",
+    "severity": "HIGH",
+    "affected_range": ">=3.0.0, <=3.11.x",
+    "patched_version": null,
+    "summary": "Unsafe pickle deserialization in persistent job stores can lead to code execution when a job store is modified by an attacker."
+  },
+  "mitigation_assessed": "The proposed memory store avoids loading persisted scheduler jobs. This reduces exposure to the affected code path but does not clear the required package-level high-severity security gate.",
+  "reassessment_condition": "Vendor-patched release is available and the exact locked dependency graph has no unresolved high or critical advisory."
+}

@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
@@ -40,6 +41,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = app_settings
+    if app_settings.app_env in {"development", "test"}:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:4173",
+            ],
+            allow_methods=["GET"],
+            allow_headers=["Accept", "X-Request-ID"],
+            allow_credentials=False,
+        )
     app.add_middleware(RequestIdMiddleware)
     app.include_router(api_router, prefix="/api/v1")
 

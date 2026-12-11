@@ -1,14 +1,38 @@
 # M1 Handoff
 
-M1 must not start yet. Original M0 remains `M0_NATIVE_FOUNDATION_PARTIAL_WITH_VERIFIED_BLOCKERS`; M0.1 ends as `M0_1_ORCHESTRATOR_REASSESSMENT_BLOCKED`. Historical M0 reports and the original n8n audit/WF-00 evidence are retained.
+## M0.3 handoff update (2026-12-11)
 
-## Required actions before M1
+See [M0.3 verification](M0_3_VERIFICATION_REPORT.md). Native scheduler dispatch and single-worker WF-00 completed live scheduled and manually queued runs; API and dashboard expose read-only database state. Automation remains partial: write routes are HTTP 403 pending authentication, and lease renewal, cancellation API, process-kill/restart proof and Linux runtime are outstanding. APScheduler remains blocked by its original finding; native scheduler is a separate implementation. Frontend quality remains partial pending Lighthouse/axe and alternate-engine/screen-reader review. Do not enter news discovery, scraping, AI generation or publishing work.
 
-1. **Close PostgreSQL blocker B-01 locally:** an authorized administrator runs the commands in [M0_DATABASE_SETUP.md](M0_DATABASE_SETUP.md) from the repo root, using hidden prompts. Do not send credentials through chat. Verify `gaming_newsroom_db`, `gaming_newsroom_app`, least privilege, application-role `SELECT 1`, Alembic upgrade, and FastAPI readiness 200. Do not modify existing databases or PostgreSQL service configuration.
-2. **Reassess workflow engine B-03:** wait for a supported Prefect dependency resolution that removes the unresolved `orjson` security issue, then lock and audit the full Windows/Python 3.12 graph before installation. Do not use the current `infrastructure/prefect` project with `uv sync`; it is resolver/audit evidence only. Do not fall back to n8n automatically.
-3. **Resume the M0.1 plan:** after a clean gate, install only to the project-local Prefect environment, implement WF-00, execute scenarios A–E, verify API/UI loopback-only binding and persistence, then rerun backend and script regression checks. No runtime result can be backdated to this blocked turn.
-4. **Close M0/M0.1 acceptance evidence** before discussing M1. Keep database and orchestration readiness distinct. Only then define a business slice for Mobile Legends: Bang Bang, Free Fire, or PUBG Mobile.
+## M0.2 database re-verification — 2026-12-11
 
-## Suggested next work after blockers close
+B-01 is CLOSED. From `apps/backend`, `uv run --frozen alembic upgrade head`, `alembic current`, and `alembic heads` succeeded at `20261211_0004`; native FastAPI liveness/readiness both returned HTTP 200. M0.2 evidence is historical; see [M0.2 verification report](M0_2_VERIFICATION_REPORT.md). M0.3 separately verifies fixed-interval native dispatch. APScheduler remains blocked; do not claim production readiness.
 
-Begin M1 with discovery/source catalog contracts, editorial metadata, duplicate detection boundaries, provenance, and quality controls. Confirm writable target CMS fields against the product reference; search/category/publication date/featured/view fields seen in an index do not imply all are writable. Keep scraping, paid AI APIs, generated imagery, frontend, storage, and publishing out of M0.1.
+M0.2 is **partial** for backend automation and **ready for design signoff** for the frontend prototype. Do not begin discovery scraping, AI generation, CMS publishing, or production deployment yet.
+
+## Required backend actions
+
+1. B-01 is closed. Do not reprovision the current database. Preserve verified Alembic head `20261211_0004` and app-role least privilege. The DB URL remains in ignored local configuration; never print or share it.
+2. Reassess APScheduler only after upstream patches GHSA-2r6w-vc63-g3hx and the exact graph passes audit; the separate native scheduler does not install or execute APScheduler.
+3. Durable PostgreSQL claims, allowlisted worker, attempts, retry and stale fencing are implemented. Process-kill/restart recovery, lease renewal and cancellation semantics still need verification.
+4. Fixed-interval native dispatch is live-tested and coalesces missed ticks. Cron and calendar scheduling are not implemented.
+5. Keep mutation APIs and dashboard actions disabled until authenticated writes, authorization and audit events are implemented.
+6. Worker/scheduler graceful stop scripts were exercised. Repeat with synthetic history across process restart and verify no orphaned process.
+
+## Frontend handoff
+
+- Prototype screenshots and design docs are under `docs/design/`; request design signoff before polishing business-facing visuals.
+- Continue using explicit DEMO and verified LIVE adapters. No silent fixture fallback.
+- Current FE readiness does not imply production auth, real domain APIs, accessibility conformance, or performance targets. Run formal axe/Lighthouse and manual screen reader/zoom checks in the next frontend verification pass.
+- Live workflow registry and execution history are connected. Keep workflow write actions disabled until authenticated API mutations exist.
+
+## Verification commands
+
+```powershell
+.\scripts\test-all.ps1
+.\scripts\start-dev.ps1
+.\scripts\health-check.ps1
+.\scripts\stop-dev.ps1
+```
+
+Backend and frontend status must remain separate. No M1 work was started by M0.2.

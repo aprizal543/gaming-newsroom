@@ -1,76 +1,41 @@
 # System Architecture
 
-## Current milestone boundary
+## Current state
 
-This document reflects the M0.1 reassessment as of 2026-12-11. FastAPI remains the implemented application boundary. PostgreSQL application objects remain unprovisioned pending authorized administrator access. The previous native n8n runtime was not installed; its JSON, lock, security gate, and M0 evidence are retained as inactive historical artifacts. Prefect 3.9.7 was resolved and audited but is not installed or adopted because its lock contains unresolved critical `orjson` findings.
+M0.3 adds a native PostgreSQL polling scheduler, a single-concurrency allowlisted worker, durable run/attempt/task/event/heartbeat records, read-only automation APIs and a live dashboard adapter. The scheduler is a separate process from FastAPI. APScheduler remains a security-blocked inactive candidate; its gate and findings are unchanged. Mutation APIs remain disabled until authentication and authorization exist. This milestone is a local prototype, not production readiness.
+
+## System context
 
 ```mermaid
 flowchart LR
-    Operator[Local operator]
-    Operator -->|Current M0: PowerShell| API[FastAPI business API\n127.0.0.1:8000]
-    API -->|SQLAlchemy / Psycopg| DB[(gaming_newsroom_db\nnot yet provisioned)]
-    subgraph inactive[Inactive historical candidate]
-        N8N[n8n 2.x\nsecurity/lifecycle gate blocked]
-        WF[WF-00 n8n JSON\nnot executed]
-        N8N -.-> WF
-    end
-    subgraph evaluated[Evaluated, not installed]
-        P[Prefect 3.9.7\nblocked by orjson audit]
-        SQLite[(planned local metadata SQLite)]
-        P -.-> SQLite
-    end
-    P -. proposed HTTP integration .-> API
+  Editor[Local operator] --> UI[React dashboard]
+  UI -->|Read-only LIVE| API[FastAPI loopback]
+  API --> DB[(PostgreSQL gaming_newsroom)]
+  S[Native fixed-interval scheduler] -->|transaction + row lock| DB
+  DB -->|SKIP LOCKED + fencing| W[One native worker]
+  W -->|allowlisted WF-00| API
+  W --> DB
+  UI -. isolated fixtures .-> DEMO[DEMO mode]
 ```
 
-## Responsibility boundaries
+## Responsibilities and state
 
-- **FastAPI:** API contract, validation, business rules, database access, and domain persistence. It must remain independently runnable and testable.
-- **Workflow engine:** future schedule/flow execution, task state, retries, and operator observability. It must call FastAPI contracts instead of duplicating business logic.
-- **PostgreSQL:** authoritative application records in the isolated project database, when provisioned. A workflow engine's internal database is not a replacement.
-- **Orchestration metadata:** planned project-local SQLite for local Prefect development, only after a future clean security gate. The current Prefect candidate has no runtime metadata database because it has not been installed or run.
+- **FastAPI** validates and serves contracts, health and read-only automation status/history. No scheduler is in its lifespan.
+- **PostgreSQL** is authoritative for workflow definitions/schedules, due times, run idempotency, attempts, task results, events, lease/fence state and runtime heartbeats, all under `gaming_newsroom`.
+- **Scheduler** polls fixed intervals at five seconds by default, bounds each batch to 100 schedules, and uses PostgreSQL time and row locks. It coalesces missed ticks into one oldest-due occurrence, advances to the first future slot in the same transaction, and relies on a unique schedule occurrence key across processes.
+- **Worker** claims one item with `FOR UPDATE SKIP LOCKED`, commits before handler execution, tracks attempts/lease/fence, and only calls allowlisted trusted handlers. Current WF-00 checks local FastAPI liveness and readiness and persists task durations/results and sanitized failures.
+- **Dashboard** separates deterministic DEMO fixtures from LIVE API data; LIVE failures render an error and never fall back to fixtures. Writes are disabled.
 
-## Intended flow data path after a future gate passes
+Revision `20261211_0002` added workflow tables; `20261211_0003` added schedule occurrence identity, `available_at`, fence/cancel fields, attempt history, heartbeat metadata and claim indexes. Revision `20261211_0004` bounds intervals and retries. Migrations run as the app role using the administrator-provisioned schema; the app has no database-level CREATE. Persist timestamps in UTC and format user-facing values as Asia/Jakarta.
 
-```mermaid
-sequenceDiagram
-    participant Op as Local operator or schedule
-    participant W as Workflow engine (candidate only)
-    participant A as FastAPI 127.0.0.1:8000
-    participant P as PostgreSQL project DB
-    Op->>W: Trigger WF-00
-    W->>A: GET /api/v1/health/live
-    A-->>W: 200 liveness
-    W->>A: GET /api/v1/health/ready
-    A->>P: SELECT 1 and identity check
-    P-->>A: ready or unavailable
-    A-->>W: 200 ready or 503 unavailable
-    W-->>Op: success only when required checks pass
-```
+## Execution semantics
 
-The proposed WF-00 flow is not implemented or executed while Prefect's security gate is blocked. Existing liveness/readiness semantics remain unchanged.
+Execution is at-least-once, not exactly-once. PostgreSQL transaction locks prevent duplicate schedule dispatch and concurrent claims. A 90-second lease is fenced on reclaim; stale attempts cannot update current run state. The current health handler has a per-request 3-second network timeout and no external write effects. There is no lease renewal or safe forced cancellation for long-running handlers; do not register such work yet. Only explicitly classified transient failures retry, with at most the run's configured attempt limit and bounded exponential delay/jitter. Permanent readiness/contract failures fail the run.
 
-## Security boundaries
+## Security and limits
 
-- Development services bind to loopback. No public tunnel, inbound firewall rule, or host listening configuration change is permitted.
-- No orchestrator credentials, account, or API keys are configured. Real credentials and local databases remain ignored by Git.
-- The existing PostgreSQL service listens on wildcard interfaces according to M0 environment evidence. This is a host-level observation; the project has not changed it.
-- Logs and health responses must exclude credentials, environment dumps, and connection URLs.
-- Runtime orchestration installation is prohibited while its lock has unresolved high/critical findings. No unverified package override or fork may bypass this gate.
+Read routes are available. Manual run, cancel and schedule mutation routes return 403 until authentication/authorization and audit behavior are implemented. Process scripts bind web services to loopback, record ownership identity, and request graceful worker/scheduler shutdown. Dashboard inputs cannot supply code, SQL or shell expressions. Runtime logs contain error categories/types, not URLs, credentials or tracebacks.
 
-## Native development strategy
+Intervals only; no cron, DST scheduler, durable external-effect reconciliation, cursor pagination, active-handler cancellation, or multi-worker tuning is complete. Scheduler stop/restart and a scheduled WF-00 were live-exercised on Windows. Linux portability is described but not runtime-verified. n8n and Prefect remain inactive historical candidates.
 
-Windows 11 native remains the development target; Node.js 24 is project-local for future dashboard work and is unrelated to the Python orchestration gate. The selected Prefect package graph is isolated in `infrastructure/prefect/` and has only been resolved/audited. No Prefect virtual environment, server, worker, or execution exists.
-
-## Database isolation
-
-Provision only `gaming_newsroom_db`, `gaming_newsroom_owner` (`NOLOGIN`), and `gaming_newsroom_app` after the owner runs the project setup interactively with authorized local PostgreSQL credentials. The existing script refuses to touch already existing project target objects. Do not read or change other databases. Alembic owns only this project's schema history.
-
-## Future integrations
-
-Future workflow lanes may call FastAPI contracts for discovery, research, content generation, visual assets, editorial review, and publishing. Scraping, paid AI providers, image generation, client CMS writes, and external credentials are outside M0/M0.1.
-
-## Workflow engine lifecycle and migration strategy
-
-The n8n npm candidate is inactive: the M0.2.50.9 lock audit reported 163 vulnerable package entries, and the official n8n npm guidance says v3+ is not published to npm and npm remains at the final 2.x package. Its JSON and audit evidence stay available for historical review but must not be run.
-
-Prefect is the preferred candidate for a future Python-native reassessment because it provides local server/UI, run/task state, process execution, and schedules. It is **not adopted**: the selected 3.9.7 graph contains `orjson==3.13.0` and four unresolved OSV records. The workflow engine decision remains open until a supported exact dependency graph passes security and compatibility review. APScheduler remains a smaller fallback that would require application-owned run history, retry/approval workflows, and UI. See [ADR-005](../decisions/ADR-005-ORCHESTRATOR-REASSESSMENT.md).
+See [ADR-007](../decisions/ADR-007-NATIVE-WORKFLOW-ENGINE.md), [engine detail](NATIVE_WORKFLOW_ENGINE.md), and [M0.3 evidence](../milestones/M0_3_VERIFICATION_REPORT.md).

@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 
 foreach ($check in @(
     @{ Name = 'backend liveness'; Uri = 'http://127.0.0.1:8000/api/v1/health/live' },
-    @{ Name = 'backend readiness'; Uri = 'http://127.0.0.1:8000/api/v1/health/ready' }
+    @{ Name = 'backend readiness'; Uri = 'http://127.0.0.1:8000/api/v1/health/ready' },
+    @{ Name = 'dashboard'; Uri = 'http://127.0.0.1:5173' }
 )) {
     try {
         $response = Invoke-WebRequest -Uri $check.Uri -TimeoutSec 3 -UseBasicParsing
@@ -18,5 +19,14 @@ foreach ($check in @(
     }
 }
 
-$gate = Get-Content -LiteralPath (Get-ProjectPath 'infrastructure/prefect/security-gate.json') -Raw | ConvertFrom-Json
-Write-Output "Prefect installation/execution gate: $($gate.status)"
+try {
+    $automation = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/v1/automation/status' -TimeoutSec 3
+    $schedulerOnline = @($automation.scheduler | Where-Object { $_.online }).Count
+    $workerOnline = @($automation.workers | Where-Object { $_.online }).Count
+    Write-Output "automation: database $($automation.database); scheduler heartbeats online $schedulerOnline; workers online $workerOnline; writes enabled $($automation.writes_enabled)"
+} catch {
+    Write-Output 'automation: state unavailable'
+}
+
+$gate = Get-Content -LiteralPath (Get-ProjectPath 'infrastructure/automation/security-gate.json') -Raw | ConvertFrom-Json
+Write-Output "APScheduler installation/execution gate: $($gate.status)"

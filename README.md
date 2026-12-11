@@ -1,48 +1,72 @@
 # AI Gaming Newsroom V2
 
-Foundasi lokal untuk sistem produksi berita gaming berbasis AI. Backend FastAPI menjadi fondasi aktif. M0.1 mengevaluasi engine workflow baru; saat ini belum ada orchestrator yang aman dan aktif.
+Workspace native Windows untuk newsroom game dengan FastAPI, dashboard React/TypeScript, dan workflow runner Python yang sederhana.
 
-## Status
+## Status M0.3
 
-M0 ditutup secara **partial dengan blocker terverifikasi**. M0.1 berstatus **orchestrator reassessment blocked**: Prefect 3.9.7 lock resolution menemukan empat advisory yang belum diperbaiki pada dependency `orjson==3.13.0`, sehingga instalasi dan eksekusi dihentikan. PostgreSQL proyek juga belum diprovisi karena credential administrator lokal yang diotorisasi belum tersedia. Rincian: [assessment](docs/milestones/M0_1_ORCHESTRATOR_ASSESSMENT.md), [verification report](docs/milestones/M0_1_VERIFICATION_REPORT.md), dan [blocker register](docs/milestones/M0_1_BLOCKER_REGISTER.md).
+- Automation: `M0_3_PARTIAL_WITH_VERIFIED_BLOCKERS`.
+- Frontend: `FE_M1_PARTIAL_WITH_VERIFIED_BLOCKERS` (prototype only).
+- Backend FastAPI dan dashboard interaktif tersedia.
+- APScheduler 3.11.3 **tidak dipasang** karena advisory upstream HIGH GHSA-2r6w-vc63-g3hx belum memiliki patch yang ditemukan pada 2026-12-11. Gate tercatat di `infrastructure/automation/security-gate.json`.
+- Native PostgreSQL polling scheduler and single worker have dispatched and completed scheduled plus manually queued WF-00 runs. Read-only API exposes DB heartbeat, registry and history. Write controls remain HTTP 403 until authentication exists. APScheduler stays inactive/blocked.
+- Database `gaming_newsroom_db` dan least-privilege role `gaming_newsroom_app` sudah diverifikasi. Alembic head adalah `20261211_0004`; liveness dan readiness live HTTP 200.
+- Dashboard has explicit DEMO and LIVE modes. LIVE reads health and PostgreSQL-backed automation state; errors never fall back to demo fixtures. See [M0.3 report](docs/milestones/M0_3_VERIFICATION_REPORT.md).
+- Laporan milestone terdahulu tetap menjadi bukti historis: [M0](docs/milestones/M0_VERIFICATION_REPORT.md), [M0.1](docs/milestones/M0_1_VERIFICATION_REPORT.md).
 
-## Lingkungan
+## Lingkungan lokal
 
-- Windows 11 native; Docker, WSL, dan Kubernetes tidak digunakan.
-- Python 3.12 dikelola dengan `uv`; backend tetap memakai `apps/backend/uv.lock`.
-- Node.js 24 LTS portable ada di `.runtime/node`; Node global tidak diubah dan runtime ini dipertahankan untuk dashboard masa depan.
-- n8n 2.50.9 tidak dipasang atau dijalankan; file JSON, lockfile, dan security gate adalah bukti historis yang inactive.
-- Prefect 3.9.7 hanya memiliki project manifest/lock hasil resolusi dan audit; runtime belum dipasang karena security gate gagal.
-- PostgreSQL 17 service tersedia; database dan role proyek menunggu provisioning lokal melalui [setup guide](docs/milestones/M0_DATABASE_SETUP.md).
-- Service proyek wajib loopback-only.
+Windows 11 native, Python 3.12 melalui `uv`, dan Node.js 24 portable di `.runtime/node`. Node global tidak diubah. Docker, WSL, Kubernetes, n8n dan Prefect tidak digunakan.
 
-## Backend lokal
-
-Python dependencies tersedia dalam lockfile backend. Jalankan dari PowerShell:
+Persiapkan runtime terisolasi:
 
 ```powershell
 . .\scripts\activate-runtime.ps1
 Push-Location .\apps\backend
 uv sync --locked
 Pop-Location
+Push-Location .\apps\dashboard
+pnpm install --frozen-lockfile
+Pop-Location
+```
+
+Start API dan dashboard pada loopback:
+
+```powershell
 .\scripts\preflight.ps1
-.\scripts\start-backend.ps1
+.\scripts\start-dev.ps1
+.\scripts\health-check.ps1
+```
+
+API berada di `http://127.0.0.1:8000`, dashboard di `http://127.0.0.1:5173`. Allowlisted WF-00 dapat dieksekusi oleh worker native dengan state tersimpan di PostgreSQL. Scheduler belum aktif; gate APScheduler mencegah recurring schedules. `stop-automation.ps1` menggunakan stop-file terverifikasi untuk menghentikan worker proyek secara graceful.
+
+Opt-in native runtime (APScheduler tidak digunakan):
+
+```powershell
+.\scripts\start-dev.ps1 -IncludeAutomation
 .\scripts\health-check.ps1
 .\scripts\stop-dev.ps1
 ```
 
-Liveness dapat dijalankan tanpa database. Readiness mengembalikan HTTP 503 sampai database proyek terisolasi tersedia.
+The scheduler supports fixed intervals only and coalesces missed intervals to one due occurrence. Run/cancel/schedule mutation endpoints remain disabled. Native Linux invocation and its environment requirements are documented in [NATIVE_WORKFLOW_ENGINE.md](docs/architecture/NATIVE_WORKFLOW_ENGINE.md), but Linux operation is not verified.
 
-## Orchestration reassessment
+Database readiness mengembalikan 503 bila koneksi proyek tidak tersedia. Provisioning aktif dan statusnya diverifikasi di [M0.2 verification report](docs/milestones/M0_2_VERIFICATION_REPORT.md). Petunjuk provisioning tetap di [M0_DATABASE_SETUP.md](docs/milestones/M0_DATABASE_SETUP.md); jangan mengirim password melalui chat.
 
-`infrastructure/prefect/pyproject.toml` dan `uv.lock` menyimpan hasil resolver/audit saja. Jangan menjalankan `uv sync` pada project tersebut atau memulai Prefect sampai blocker dependency ditutup dan ada instruksi pembaruan. `start-dev.ps1` tidak lagi menjalankan n8n; untuk saat ini jalankan backend saja.
+## Dashboard
 
-Historical n8n workflow dan security gate tidak boleh digunakan sebagai runtime bypass. Jangan mengirim kredensial PostgreSQL lewat chat; jalankan setup secara interaktif lokal.
+- `/dashboard`: pulse editorial dan status layanan.
+- `/discovery`: fixture pencarian, filter game/kategori dan sortir.
+- `/articles` dan `/articles/:id`: daftar dan detail fixture.
+- `/visuals`: preview layout lokal; tidak menghasilkan aset gambar.
+- `/editorial`: keputusan hanya mengubah tampilan demo lokal.
+- `/workflows`: registry prototype; tidak ada workflow yang benar-benar dijalankan dari UI.
+- Route lain tersedia sebagai halaman terbatas dengan status implementasi yang jelas.
 
-## Struktur utama
+Mode LIVE tidak pernah beralih diam-diam ke fixture. Automation API menyediakan pembacaan status/workflow/run/schedule; autentikasi write belum tersedia, jadi kontrol perubahan data tetap nonaktif.
 
-- `apps/backend`: API, konfigurasi, database, dan modul bisnis.
-- `infrastructure/n8n`: kandidat lama dan audit security historis (inactive).
-- `infrastructure/prefect`: manifest/lock Prefect yang gagal security gate, tanpa runtime.
-- `workflows`: kontrak dan workflow tersimpan; WF-00 JSON n8n tetap berstatus historical, belum dieksekusi.
-- `docs`: arsitektur, ADR, milestone, bukti, dan blocker.
+## Verifikasi
+
+```powershell
+.\scripts\test-all.ps1
+```
+
+Dokumentasi teknis dan keputusan ada di `docs/architecture`, `docs/decisions`, `docs/design`, dan `docs/milestones`. Batas backend dan frontend serta blocker terverifikasi tercatat pada [laporan M0.2](docs/milestones/M0_2_VERIFICATION_REPORT.md) dan [handoff M1](docs/milestones/M1_HANDOFF.md).
