@@ -35,6 +35,6 @@ The web guideline source was fetched from the skill's named upstream URL on 2026
 | `web-design-guidelines` | Semantic/focus/interaction review guidance | Live loading, alert, empty and disabled states are labeled; keyboard E2E and responsive suite rerun. Formal axe/Lighthouse remain unrun. |
 | `adversarial-ux-test` | Hostile-user testing approach | Checked stale/unknown worker state, failed LIVE fetch, disabled action explanation and absence of silent demo fallback. |
 | `playwright-cli` | Local browser test workflows | Existing locked `@playwright/test` runner/browser was reused; no global CLI install. Chromium run covered baseline and live API integration. |
-| `agent-browser` | Local skill discovery stub | Not invoked: agent-browser CLI/runtime is absent; existing pinned Playwright browser was available and reused. |
+| `agent-browser` | Loaded the installed `agent-browser skills get core` workflow before browser use | Opened the local `/workflows` page, used the accessibility snapshot to switch to LIVE, inspected real heartbeat-derived state, captured and visually inspected `screenshots/live-automation-agent-browser.png`, and closed the browser. |
 
-No Lighthouse, axe, Firefox/WebKit or screen-reader package was installed because the existing environment had only Chromium and C: free space was close to the minimum guardrail. No screenshots or test evidence were fabricated.
+No Lighthouse, axe, Firefox/WebKit or screen-reader package was installed because the existing project browser setup is Chromium-only and C: free space was close to the minimum guardrail. No screenshots or test evidence were fabricated.

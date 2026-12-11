@@ -4,7 +4,7 @@
 
 The workflow page now uses live PostgreSQL-backed workflow, heartbeat and run endpoints. DEMO fixtures remain separate; LIVE request failures render an explicit alert and do not fall back. Run stays disabled because POST mutations return HTTP 403. Refresh is disabled while loading. Scheduler/worker labels derive from heartbeat freshness, not API health alone, and timestamps render in WIB. The live Chromium capture is [available here](screenshots/live-automation-desktop.png); visual inspection confirmed real WF-00, heartbeat state and persisted outcomes.
 
-The first live screenshot review showed undersized automation labels/body text. Automation typography and controls now use larger sizes and stronger secondary text color. The live screenshot was recaptured and inspected after this adjustment in the final check. Mutation confirmation dialogs are NOT applicable while mutations stay disabled.
+The first live screenshot review showed undersized automation labels/body text. Automation typography and controls now use larger sizes and stronger secondary text color. The final full-page capture is [live-automation-desktop.png](screenshots/live-automation-desktop.png); the separately captured agent-browser viewport is [live-automation-agent-browser.png](screenshots/live-automation-agent-browser.png). Both were inspected after the adjustment. Mutation confirmation dialogs are NOT applicable while mutations stay disabled.
 
 ## Scope and evidence
 
