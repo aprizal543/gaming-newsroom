@@ -312,8 +312,8 @@
         "tags": [
           "automation"
         ],
-        "summary": "Manual Run Disabled",
-        "operationId": "manual_run_disabled_api_v1_workflows__workflow_id__runs_post",
+        "summary": "Manual Run",
+        "operationId": "manual_run_api_v1_workflows__workflow_id__runs_post",
         "parameters": [
           {
             "name": "workflow_id",
@@ -323,14 +323,45 @@
               "type": "string",
               "title": "Workflow Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "responses": {
-          "403": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Manual Run Api V1 Workflows  Workflow Id  Runs Post"
+                }
               }
             }
           },
@@ -352,8 +383,8 @@
         "tags": [
           "automation"
         ],
-        "summary": "Cancellation Disabled",
-        "operationId": "cancellation_disabled_api_v1_workflow_runs__run_id__cancel_post",
+        "summary": "Cancel Run",
+        "operationId": "cancel_run_api_v1_workflow_runs__run_id__cancel_post",
         "parameters": [
           {
             "name": "run_id",
@@ -364,14 +395,34 @@
               "format": "uuid",
               "title": "Run Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "responses": {
-          "403": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Run Api V1 Workflow Runs  Run Id  Cancel Post"
+                }
               }
             }
           },
@@ -393,8 +444,8 @@
         "tags": [
           "automation"
         ],
-        "summary": "Schedule Update Disabled",
-        "operationId": "schedule_update_disabled_api_v1_schedules__schedule_id__patch",
+        "summary": "Update Schedule",
+        "operationId": "update_schedule_api_v1_schedules__schedule_id__patch",
         "parameters": [
           {
             "name": "schedule_id",
@@ -405,14 +456,44 @@
               "format": "uuid",
               "title": "Schedule Id"
             }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleUpdate"
+              }
+            }
+          }
+        },
         "responses": {
-          "403": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Schedule Api V1 Schedules  Schedule Id  Patch"
+                }
               }
             }
           },
@@ -476,6 +557,19 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "ScheduleUpdate": {
+        "properties": {
+          "is_enabled": {
+            "type": "boolean",
+            "title": "Is Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_enabled"
+        ],
+        "title": "ScheduleUpdate"
       },
       "SystemInfoResponse": {
         "properties": {

@@ -8,7 +8,7 @@ Workspace native Windows untuk newsroom game dengan FastAPI, dashboard React/Typ
 - Frontend: `FE_M1_PARTIAL_WITH_VERIFIED_BLOCKERS` (prototype only).
 - Backend FastAPI dan dashboard interaktif tersedia.
 - APScheduler 3.11.3 **tidak dipasang** karena advisory upstream HIGH GHSA-2r6w-vc63-g3hx belum memiliki patch yang ditemukan pada 2026-12-11. Gate tercatat di `infrastructure/automation/security-gate.json`.
-- Native PostgreSQL polling scheduler and single worker have dispatched and completed scheduled plus manually queued WF-00 runs. Read-only API exposes DB heartbeat, registry and history. Write controls remain HTTP 403 until authentication exists. APScheduler stays inactive/blocked.
+- Native PostgreSQL polling scheduler and single worker have dispatched and completed scheduled plus manually queued WF-00 runs. Mutation API requires `AUTOMATION_API_TOKEN` with at least 32 characters and fails closed when absent/weak. Dashboard write controls remain disabled. APScheduler stays inactive/blocked.
 - Database `gaming_newsroom_db` dan least-privilege role `gaming_newsroom_app` sudah diverifikasi. Alembic head adalah `20261211_0004`; liveness dan readiness live HTTP 200.
 - Dashboard has explicit DEMO and LIVE modes. LIVE reads health and PostgreSQL-backed automation state; errors never fall back to demo fixtures. See [M0.3 report](docs/milestones/M0_3_VERIFICATION_REPORT.md).
 - Laporan milestone terdahulu tetap menjadi bukti historis: [M0](docs/milestones/M0_VERIFICATION_REPORT.md), [M0.1](docs/milestones/M0_1_VERIFICATION_REPORT.md).
@@ -47,7 +47,7 @@ Opt-in native runtime (APScheduler tidak digunakan):
 .\scripts\stop-dev.ps1
 ```
 
-The scheduler supports fixed intervals only and coalesces missed intervals to one due occurrence. Run/cancel/schedule mutation endpoints remain disabled. Native Linux invocation and its environment requirements are documented in [NATIVE_WORKFLOW_ENGINE.md](docs/architecture/NATIVE_WORKFLOW_ENGINE.md), but Linux operation is not verified.
+The scheduler supports fixed intervals only and coalesces missed intervals to one due occurrence. Run/cancel/schedule mutation endpoints require the local bearer token; dashboard controls remain disabled. Native Linux invocation and its environment requirements are documented in [NATIVE_WORKFLOW_ENGINE.md](docs/architecture/NATIVE_WORKFLOW_ENGINE.md), but Linux operation is not verified.
 
 Database readiness mengembalikan 503 bila koneksi proyek tidak tersedia. Provisioning aktif dan statusnya diverifikasi di [M0.2 verification report](docs/milestones/M0_2_VERIFICATION_REPORT.md). Petunjuk provisioning tetap di [M0_DATABASE_SETUP.md](docs/milestones/M0_DATABASE_SETUP.md); jangan mengirim password melalui chat.
 

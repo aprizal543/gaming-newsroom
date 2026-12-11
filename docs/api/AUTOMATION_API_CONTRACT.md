@@ -2,35 +2,33 @@
 
 ## Implementation boundary
 
-Read-only automation status, workflow definition, run history and schedule routes are implemented against PostgreSQL. Run creation, cancellation and schedule mutation routes return HTTP 403 by design. Workflow write controls stay disabled until authentication/authorization and request auditing exist. Dashboard LIVE mode reads health plus automation GET endpoints and never replaces failures with demo fixtures.
+Automation reads use PostgreSQL. Mutation routes require `Authorization: Bearer <token>` backed by `AUTOMATION_API_TOKEN` with at least 32 characters. Missing or weak server configuration fails closed with HTTP 503; missing or incorrect credentials return HTTP 401. The token is compared in constant time and is never returned or logged. Dashboard LIVE mode reads health and automation GET endpoints without falling back to demo fixtures; dashboard write controls remain disabled.
 
-## Planned routes
+## Routes
 
-| Method and route | Intended behavior | Status |
+| Method and route | Behavior | Status |
 |---|---|---|
-| `GET /api/v1/automation/status` | Scheduler/worker/database heartbeat status; no secrets | Implemented (live DB) |
-| `GET /api/v1/workflows` | Allowlisted definitions | Implemented (live DB; currently unpaginated) |
-| `GET /api/v1/workflows/{workflow_id}` | One allowlisted definition and safe schedule summary | Implemented (live DB) |
-| `POST /api/v1/workflows/{workflow_id}/runs` | Queue a manual run using an idempotency key | Disabled |
-| `GET /api/v1/workflow-runs` | Filter by workflow/status; bounded limit | Implemented (live DB; no cursor/time filter) |
-| `GET /api/v1/workflow-runs/{run_id}` | Run, attempts and sanitized event detail | Implemented (live DB) |
-| `POST /api/v1/workflow-runs/{run_id}/cancel` | Cancel queued work; active work cooperatively checks cancellation | Disabled |
-| `GET /api/v1/schedules` | List schedules | Implemented (live DB) |
-| `PATCH /api/v1/schedules/{schedule_id}` | Pause/resume or edit validated trigger | Disabled |
+| `GET /api/v1/automation/status` | Scheduler, worker and database heartbeat status; no secrets | Implemented |
+| `GET /api/v1/workflows` | Allowlisted definitions | Implemented; currently unpaginated |
+| `GET /api/v1/workflows/{workflow_id}` | Definition and safe schedule summary | Implemented |
+| `POST /api/v1/workflows/{workflow_id}/runs` | Queue a manual run with idempotency key | Bearer-authenticated; PostgreSQL integration verified |
+| `GET /api/v1/workflow-runs` | Workflow/status filter and bounded limit | Implemented; no cursor or time filter |
+| `GET /api/v1/workflow-runs/{run_id}` | Run, attempts and sanitized event detail | Implemented |
+| `POST /api/v1/workflow-runs/{run_id}/cancel` | Cancel queued work or request cooperative active cancellation | Bearer-authenticated; PostgreSQL integration verified |
+| `GET /api/v1/schedules` | List schedules | Implemented |
+| `PATCH /api/v1/schedules/{schedule_id}` | Enable or disable an existing schedule | Bearer-authenticated; PostgreSQL integration verified |
 
-## Current behavior and remaining contract gaps
+## Semantics and limitations
 
-- Pagination target: cursor-based `limit` (default 25, max 100) and opaque `next_cursor`; stable order by `created_at DESC, id DESC`. Current run history uses a bounded `limit` only and does not yet return a cursor.
-- Current filters: exact workflow ID and status. UTC date filters remain planned.
-- Manual-run idempotency target: require `Idempotency-Key` (1–160 visible ASCII characters); uniqueness is `(workflow_id, idempotency_key)`. Return the existing run for a replay. The write route is disabled and does not enqueue.
-- Concurrency: database transaction/row lock or atomic `UPDATE ... RETURNING` claims a pending run. A lease and owner heartbeat prevent simultaneous claims. Expired leases are reconciled before requeue; this does not guarantee exactly-once external effects.
-- State transitions: `PENDING → RUNNING → RETRY_WAIT | WAITING_REVIEW | SUCCEEDED | FAILED`; queued states may cancel; active synchronous work cannot be forcibly cancelled. See the Python state machine.
-- Retry: bounded attempts and exponential backoff; only classified transient failures retry.
-- Errors: `{ "error": { "code", "message", "request_id", "details?" } }`; never return credentials, stack traces, raw provider payloads or connection strings.
-- Authentication: all write endpoints require authenticated editor/operator role, CSRF protection for cookie sessions, and audit events. They remain disabled until those controls are implemented.
-- External side effects: future provider/CMS adapters must send stable idempotency keys and reconcile ambiguous timeouts before retrying.
-- Times: persist timezone-aware UTC; present `Asia/Jakarta` in the dashboard.
+- Manual-run idempotency requires `Idempotency-Key` (1 to 160 characters); PostgreSQL uniqueness is `(workflow_id, idempotency_key)`. Concurrent or replayed requests return the existing run.
+- Runs use at-least-once semantics. Expired leases are recovered before a new claim; fencing prevents stale workers from overwriting newer database state, but cannot undo external effects.
+- Pending and retry-wait cancellation is immediate. Active cancellation sets `cancel_requested` and resolves when the handler returns or its lease expires. A handler is never forcibly terminated.
+- Retries are bounded with exponential backoff; only classified transient failures retry.
+- Errors use the safe envelope `{ "error": { "code", "message", "request_id" } }`; credentials, stack traces, raw provider payloads and connection strings are excluded.
+- The shared bearer secret proves possession of the project operator token; it does not provide individual identities or role separation. Run creation and cancellation persist run events. Schedule changes are logged after commit with request correlation and schedule ID; there is no durable schedule-specific audit table yet. Do not enable mutation routes on a public interface.
+- Persisted timestamps are timezone-aware UTC; the dashboard displays Asia/Jakarta time.
+- Run history has a bounded limit (default 25, max 100) with workflow and status filters, but no cursor or UTC date filters yet.
 
-`GET /api/v1/health/live` and `GET /api/v1/health/ready` are implemented. Automation reads were live-checked against the project database: status and workflow list returned HTTP 200; manual run returned HTTP 403. Not every filter, pagination, and error boundary has full contract testing yet.
+The health endpoints `GET /api/v1/health/live` and `/api/v1/health/ready` are implemented. PostgreSQL API tests verified invalid-token rejection, idempotent run creation, cancellation with durable run events, and an authenticated schedule update. No operator token is configured in the local runtime, so live server mutation was not enabled during this verification.
 
-FastAPI OpenAPI is exported to [`openapi.json`](openapi.json). The current dashboard adapter defines the matching read-only automation types in `apps/dashboard/src/adapters/api.ts`; no code generator dependency was added.
+FastAPI OpenAPI is exported in [`openapi.json`](openapi.json). Dashboard API types are maintained in `apps/dashboard/src/adapters/api.ts` without a code-generation dependency.

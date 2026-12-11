@@ -134,7 +134,7 @@ def test_not_found_uses_safe_error_envelope() -> None:
     }
 
 
-def test_automation_mutations_are_disabled_without_authentication() -> None:
+def test_automation_mutations_require_configured_bearer_authentication() -> None:
     with TestClient(create_app(make_settings())) as client:
         responses = [
             client.post("/api/v1/workflows/WF-00/runs", headers={"Idempotency-Key": "test"}),
@@ -144,8 +144,39 @@ def test_automation_mutations_are_disabled_without_authentication() -> None:
             ),
         ]
 
-    assert [response.status_code for response in responses] == [403, 403, 403]
+    assert [response.status_code for response in responses] == [503, 503, 503]
     assert all(
-        response.json()["error"]["message"] == "Automation mutations are disabled"
+        response.json()["error"]["message"] == "Mutation authentication is not configured"
         for response in responses
     )
+
+
+def test_mutation_auth_rejects_bad_token_and_accepts_configured_token() -> None:
+    token = "unit-test-only-secret-token-with-32chars"
+    with TestClient(create_app(make_settings(automation_api_token=SecretStr(token)))) as client:
+        missing = client.post("/api/v1/workflows/WF-00/runs", headers={"Idempotency-Key": "x"})
+        invalid = client.post(
+            "/api/v1/workflows/WF-00/runs",
+            headers={"Authorization": "Bearer wrong", "Idempotency-Key": "x"},
+        )
+        accepted = client.post(
+            "/api/v1/workflows/WF-00/runs",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "x"},
+        )
+
+    assert missing.status_code == invalid.status_code == 401
+    assert accepted.status_code != 401
+    assert token not in missing.text + invalid.text + accepted.text
+
+
+def test_mutation_auth_rejects_weak_configured_token() -> None:
+    with TestClient(
+        create_app(make_settings(automation_api_token=SecretStr("too-short")))
+    ) as client:
+        response = client.post(
+            "/api/v1/workflows/WF-00/runs",
+            headers={"Authorization": "Bearer too-short", "Idempotency-Key": "x"},
+        )
+
+    assert response.status_code == 503
+    assert "too-short" not in response.text

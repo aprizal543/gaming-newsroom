@@ -146,9 +146,12 @@ def _recover_expired(session: Session, now: datetime) -> None:
         run.fence_token += 1
         run.lease_owner = None
         run.lease_expires_at = None
-        run.status = "RETRY_WAIT" if run.attempt_count < run.max_attempts else "FAILED"
+        if run.cancel_requested:
+            run.status = "CANCELLED"
+        else:
+            run.status = "RETRY_WAIT" if run.attempt_count < run.max_attempts else "FAILED"
         run.available_at = now
-        if run.status == "FAILED":
+        if run.status in {"FAILED", "CANCELLED"}:
             run.finished_at = now
         session.execute(
             update(WorkflowAttempt)
@@ -158,10 +161,14 @@ def _recover_expired(session: Session, now: datetime) -> None:
                 WorkflowAttempt.status == "RUNNING",
             )
             .values(
-                status="FAILED",
+                status="CANCELLED" if run.cancel_requested else "FAILED",
                 finished_at=now,
-                error_category="lease_expired",
-                sanitized_error="Worker lease expired",
+                error_category="cancelled" if run.cancel_requested else "lease_expired",
+                sanitized_error=(
+                    "Workflow cancellation completed after worker lease expired"
+                    if run.cancel_requested
+                    else "Worker lease expired"
+                ),
             )
         )
         session.add(
@@ -174,7 +181,7 @@ def _recover_expired(session: Session, now: datetime) -> None:
         )
 
 
-def claim_one(engine: Engine, worker_id: str) -> Claim | None:
+def _claim(engine: Engine, worker_id: str, run_id: uuid.UUID | None = None) -> Claim | None:
     with Session(engine) as session, session.begin():
         now = session.scalar(select(func.now()))
         _recover_expired(session, now)
@@ -184,6 +191,7 @@ def claim_one(engine: Engine, worker_id: str) -> Claim | None:
                 WorkflowRun.status.in_(["PENDING", "RETRY_WAIT"]),
                 WorkflowRun.available_at <= now,
                 WorkflowRun.cancel_requested.is_(False),
+                *([WorkflowRun.id == run_id] if run_id is not None else []),
             )
             .order_by(WorkflowRun.available_at, WorkflowRun.created_at)
             .limit(1)
@@ -220,6 +228,15 @@ def claim_one(engine: Engine, worker_id: str) -> Claim | None:
             )
         )
         return Claim(run.id, run.workflow_id, run.attempt_count, run.fence_token)
+
+
+def claim_one(engine: Engine, worker_id: str) -> Claim | None:
+    return _claim(engine, worker_id)
+
+
+def claim_run(engine: Engine, worker_id: str, run_id: uuid.UUID) -> Claim | None:
+    """Claim a specific run; useful for supervised control and deterministic recovery checks."""
+    return _claim(engine, worker_id, run_id)
 
 
 def _run_wf00(timeout_seconds: float = 3.0) -> dict[str, Any]:
