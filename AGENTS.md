@@ -11,9 +11,9 @@
 ## Architecture boundaries
 
 - FastAPI owns business logic, validation, persistence, and stable API contracts.
-- n8n is an orchestration layer. Keep business rules and durable domain state out of workflows.
+- The current n8n 2.x candidate is inactive and must not be installed or executed. Prefect is only an evaluated candidate until its dependency security gate passes; keep business rules and durable domain state out of workflows.
 - PostgreSQL objects must be namespaced to this project. Runtime application access must use a least-privilege application role, never a superuser.
-- n8n uses its project-local SQLite database and project-local user data directory.
+- Any future orchestrator metadata store must be project-local and separate from authoritative application data.
 - Keep API and workflow contracts explicit and versioned where needed.
 
 ## Security requirements
@@ -23,7 +23,7 @@
 - Never print secrets, put them in command-line arguments/history, disable TLS verification, or weaken host security controls.
 - Pin direct tool versions and retain lockfiles. Review advisories before installing or upgrading runtime dependencies.
 - Scripts must check port ownership and stop only processes that the project started and recorded.
-- Do not run untrusted code in n8n. Community nodes and public tunnels remain disabled for M0.
+- Do not run n8n or untrusted workflow code while its recorded gate is blocked. Public tunnels remain prohibited.
 
 ## Code and verification
 
@@ -38,5 +38,6 @@
 - Execute milestones in dependency order and keep an evidence-backed status for each acceptance criterion.
 - A blocker in one subsystem does not stop safe independent work.
 - Stop an install or service execution when a relevant unresolved security issue or resource guardrail breach is found.
+- Reassess exact dependency lockfiles and advisories before installing a workflow runtime; do not bypass a failed gate with overrides, force flags, or unverified forks.
 - Ask for manual local actions when credentials or account setup are required; do not request passwords in chat.
 - Do not start M1 until M0 has been closed with a verified report.

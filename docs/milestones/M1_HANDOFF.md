@@ -1,13 +1,14 @@
 # M1 Handoff
 
-M1 must not start until M0 is closed with evidence for every required acceptance criterion. The current M0 status is `M0_NATIVE_FOUNDATION_PARTIAL_WITH_VERIFIED_BLOCKERS`.
+M1 must not start yet. Original M0 remains `M0_NATIVE_FOUNDATION_PARTIAL_WITH_VERIFIED_BLOCKERS`; M0.1 ends as `M0_1_ORCHESTRATOR_REASSESSMENT_BLOCKED`. Historical M0 reports and the original n8n audit/WF-00 evidence are retained.
 
-## Gates to close before M1
+## Required actions before M1
 
-1. Resolve B-01 in a local interactive session: use an authorized PostgreSQL admin role to run `scripts/provision-db.sql`; set the app `DATABASE_URL` only in the ignored local `.env`; verify app-role identity, `SELECT 1`, live Alembic upgrade, and API readiness.
-2. Resolve B-02: select an npm-published n8n candidate that passes fresh Node compatibility, release/lifecycle, advisory, exact-lockfile, and dependency audit review. Install only after the gate passes, start on `127.0.0.1`, complete owner setup locally, import WF-00 through the supported workflow import, then save positive and negative execution evidence.
-3. Rerun blocked acceptance criteria AC-05 through AC-07, AC-10 through AC-15, and AC-22. Update the M0 report and only then close the milestone.
+1. **Close PostgreSQL blocker B-01 locally:** an authorized administrator runs the commands in [M0_DATABASE_SETUP.md](M0_DATABASE_SETUP.md) from the repo root, using hidden prompts. Do not send credentials through chat. Verify `gaming_newsroom_db`, `gaming_newsroom_app`, least privilege, application-role `SELECT 1`, Alembic upgrade, and FastAPI readiness 200. Do not modify existing databases or PostgreSQL service configuration.
+2. **Reassess workflow engine B-03:** wait for a supported Prefect dependency resolution that removes the unresolved `orjson` security issue, then lock and audit the full Windows/Python 3.12 graph before installation. Do not use the current `infrastructure/prefect` project with `uv sync`; it is resolver/audit evidence only. Do not fall back to n8n automatically.
+3. **Resume the M0.1 plan:** after a clean gate, install only to the project-local Prefect environment, implement WF-00, execute scenarios A–E, verify API/UI loopback-only binding and persistence, then rerun backend and script regression checks. No runtime result can be backdated to this blocked turn.
+4. **Close M0/M0.1 acceptance evidence** before discussing M1. Keep database and orchestration readiness distinct. Only then define a business slice for Mobile Legends: Bang Bang, Free Fire, or PUBG Mobile.
 
-After M0 closure, agree the first business slice. Recommended scope: source catalog and discovery contracts for Mobile Legends: Bang Bang, Free Fire, and PUBG Mobile. When defining future publishing contracts, confirm the target CMS fields against the product reference index (search, category, date, featured status, and view count); do not assume all index fields are writable CMS fields.
+## Suggested next work after blockers close
 
-No scraping, AI provider, image provider, frontend, object storage, or CMS dependencies are installed as part of M0. Keep future dependencies out until their milestone is approved and designed.
+Begin M1 with discovery/source catalog contracts, editorial metadata, duplicate detection boundaries, provenance, and quality controls. Confirm writable target CMS fields against the product reference; search/category/publication date/featured/view fields seen in an index do not imply all are writable. Keep scraping, paid AI APIs, generated imagery, frontend, storage, and publishing out of M0.1.

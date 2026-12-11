@@ -1,0 +1,33 @@
+{
+  "status": "BLOCKED",
+  "assessment_date": "2026-12-11",
+  "package": "prefect",
+  "version": "3.9.7",
+  "python": "3.12.7",
+  "platform": "Windows x64",
+  "resolved_packages": 111,
+  "audited_packages": 110,
+  "vulnerability_records": 4,
+  "adverse_statuses": 0,
+  "installation_allowed": false,
+  "execution_allowed": false,
+  "findings": [
+    {
+      "package": "orjson",
+      "version": "3.13.0",
+      "records": [
+        "CVE-2026-111182",
+        "CVE-2026-111186",
+        "CVE-2026-111189",
+        "CVE-2026-120506"
+      ],
+      "fixed_versions_reported": [],
+      "reason": "Trail of Bits/OpenAI disclosure describes critical, exploitable upstream issues; current OSV audit reports no fixed version. No override or fork has been compatibility-verified."
+    }
+  ],
+  "evidence": {
+    "lockfile": "infrastructure/prefect/uv.lock",
+    "disclosure": "https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/",
+    "osv": "https://osv.dev/vulnerability/CVE-2026-120506"
+  }
+}

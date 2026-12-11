@@ -1,0 +1,30 @@
+[project]
+name = "gaming-newsroom-prefect"
+version = "0.1.0"
+description = "Isolated Prefect orchestration runtime for AI Gaming Newsroom V2"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.28,<1",
+    "prefect==3.9.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<10",
+    "ruff>=0.14,<1",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests/orchestration"]
+pythonpath = ["../.."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

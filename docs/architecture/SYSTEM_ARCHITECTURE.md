@@ -1,68 +1,76 @@
 # System Architecture
 
-## System context
+## Current milestone boundary
 
-AI Gaming Newsroom automates the flow from discovery of gaming news sources through research, editorial approval, and eventual CMS publishing. The diagrams below show the target M0 boundary. The backend is implemented; n8n and PostgreSQL live integration are not active because their security/credential gates remain blocked.
+This document reflects the M0.1 reassessment as of 2026-12-11. FastAPI remains the implemented application boundary. PostgreSQL application objects remain unprovisioned pending authorized administrator access. The previous native n8n runtime was not installed; its JSON, lock, security gate, and M0 evidence are retained as inactive historical artifacts. Prefect 3.9.7 was resolved and audited but is not installed or adopted because its lock contains unresolved critical `orjson` findings.
 
 ```mermaid
 flowchart LR
-    Operator[Local operator] --> N8N[n8n orchestration]
-    N8N -->|HTTP on loopback| API[FastAPI business API]
-    API -->|SQLAlchemy / Psycopg| DB[(Project PostgreSQL database)]
-    N8N -->|internal state| SQLite[(Project-local SQLite)]
-    API -->|structured logs| Logs[Local process logs]
+    Operator[Local operator]
+    Operator -->|Current M0: PowerShell| API[FastAPI business API\n127.0.0.1:8000]
+    API -->|SQLAlchemy / Psycopg| DB[(gaming_newsroom_db\nnot yet provisioned)]
+    subgraph inactive[Inactive historical candidate]
+        N8N[n8n 2.x\nsecurity/lifecycle gate blocked]
+        WF[WF-00 n8n JSON\nnot executed]
+        N8N -.-> WF
+    end
+    subgraph evaluated[Evaluated, not installed]
+        P[Prefect 3.9.7\nblocked by orjson audit]
+        SQLite[(planned local metadata SQLite)]
+        P -.-> SQLite
+    end
+    P -. proposed HTTP integration .-> API
 ```
 
-## Component responsibilities
+## Responsibility boundaries
 
-- **n8n:** schedules and coordinates workflow steps, calls versioned API contracts, applies bounded retries, and exposes workflow execution outcomes. It does not own core business rules or long-term domain data.
-- **FastAPI:** validates requests, owns business rules, performs persistence, and publishes stable health/system and future domain APIs.
-- **PostgreSQL:** will store application data in `gaming_newsroom_db`, owned by a dedicated `NOLOGIN` role. Runtime connections use `gaming_newsroom_app`, not a PostgreSQL superuser. Provisioning is pending authorized local credentials.
-- **n8n SQLite:** will store only n8n internal workflow, credential, and execution state under `.runtime/n8n` after a candidate passes security and lifecycle review. n8n is not installed in this partial M0 state.
-- **Scripts:** prepare process-local runtime variables, enforce loopback defaults, record owned process IDs, and stop only those processes.
+- **FastAPI:** API contract, validation, business rules, database access, and domain persistence. It must remain independently runnable and testable.
+- **Workflow engine:** future schedule/flow execution, task state, retries, and operator observability. It must call FastAPI contracts instead of duplicating business logic.
+- **PostgreSQL:** authoritative application records in the isolated project database, when provisioned. A workflow engine's internal database is not a replacement.
+- **Orchestration metadata:** planned project-local SQLite for local Prefect development, only after a future clean security gate. The current Prefect candidate has no runtime metadata database because it has not been installed or run.
 
-## M0 data flow
+## Intended flow data path after a future gate passes
 
 ```mermaid
 sequenceDiagram
-    participant Op as Operator
-    participant N as n8n WF-00
-    participant A as FastAPI
-    participant P as PostgreSQL
-    Op->>N: Run manual health workflow (target flow)
-    N->>A: GET /api/v1/health/live
-    A-->>N: 200 alive
-    N->>A: GET /api/v1/health/ready
-    A->>P: SELECT 1
-    P-->>A: readiness result
-    A-->>N: 200 ready or 503 unavailable
-    N-->>Op: PASS or FAIL per check
+    participant Op as Local operator or schedule
+    participant W as Workflow engine (candidate only)
+    participant A as FastAPI 127.0.0.1:8000
+    participant P as PostgreSQL project DB
+    Op->>W: Trigger WF-00
+    W->>A: GET /api/v1/health/live
+    A-->>W: 200 liveness
+    W->>A: GET /api/v1/health/ready
+    A->>P: SELECT 1 and identity check
+    P-->>A: ready or unavailable
+    A-->>W: 200 ready or 503 unavailable
+    W-->>Op: success only when required checks pass
 ```
+
+The proposed WF-00 flow is not implemented or executed while Prefect's security gate is blocked. Existing liveness/readiness semantics remain unchanged.
 
 ## Security boundaries
 
-- All project web services bind to `127.0.0.1`; there is no public tunnel.
-- n8n uses a unique persisted encryption key and local user folder. The key, SQLite database, credential exports, and real environment files are excluded from Git.
-- PostgreSQL is accessed through loopback by the project. Existing service-wide bind configuration is outside M0 scope and will not be modified.
-- Application output contains only allow-listed non-sensitive system information. Logs carry a request ID but never a connection string or secret.
-- The backend stays independently runnable and testable when n8n is stopped.
+- Development services bind to loopback. No public tunnel, inbound firewall rule, or host listening configuration change is permitted.
+- No orchestrator credentials, account, or API keys are configured. Real credentials and local databases remain ignored by Git.
+- The existing PostgreSQL service listens on wildcard interfaces according to M0 environment evidence. This is a host-level observation; the project has not changed it.
+- Logs and health responses must exclude credentials, environment dumps, and connection URLs.
+- Runtime orchestration installation is prohibited while its lock has unresolved high/critical findings. No unverified package override or fork may bypass this gate.
 
 ## Native development strategy
 
-Node.js 24 LTS is unpacked from the official Windows x64 ZIP to `.runtime/node`. PowerShell activation sets PATH and cache/temp variables only for the current process. Python packages, Node packages, n8n state, and temporary files remain on drive D where practical.
+Windows 11 native remains the development target; Node.js 24 is project-local for future dashboard work and is unrelated to the Python orchestration gate. The selected Prefect package graph is isolated in `infrastructure/prefect/` and has only been resolved/audited. No Prefect virtual environment, server, worker, or execution exists.
 
 ## Database isolation
 
-Create `gaming_newsroom_db`, `gaming_newsroom_owner` (`NOLOGIN`), and `gaming_newsroom_app` only when project-authorized PostgreSQL admin credentials are available through a local interactive session. The owner role owns the isolated database; the app role receives access only to the project schema. No existing database or PostgreSQL configuration is changed. Alembic owns only this project's schema history.
+Provision only `gaming_newsroom_db`, `gaming_newsroom_owner` (`NOLOGIN`), and `gaming_newsroom_app` after the owner runs the project setup interactively with authorized local PostgreSQL credentials. The existing script refuses to touch already existing project target objects. Do not read or change other databases. Alembic owns only this project's schema history.
 
 ## Future integrations
 
-Future workflow lanes will call FastAPI contracts for discovery, research, content generation, visual assets, editorial review, and publishing. Secrets for paid APIs and CMS credentials are out of M0 scope.
+Future workflow lanes may call FastAPI contracts for discovery, research, content generation, visual assets, editorial review, and publishing. Scraping, paid AI providers, image generation, client CMS writes, and external credentials are outside M0/M0.1.
 
-## Product reference
+## Workflow engine lifecycle and migration strategy
 
-The referenced [T4mpat Topup articles page](https://ttopup.id/articles) was reviewed on 2026-12-11. Its article index exposes title/description search, category filters (`Panduan`, `Event`, `Kode redeem`, `Promo`), publication dates, featured labels, and view counts. M0 does not implement that UI or content model; M1 should confirm which editorial and publication metadata the target CMS can accept before defining contracts.
+The n8n npm candidate is inactive: the M0.2.50.9 lock audit reported 163 vulnerable package entries, and the official n8n npm guidance says v3+ is not published to npm and npm remains at the final 2.x package. Its JSON and audit evidence stay available for historical review but must not be run.
 
-## Workflow engine lifecycle and migration
-
-Native npm installation remains on n8n 2.x because current official documentation says 3.x and later are not published to npm. Keep business rules and payload contracts in Python and versioned files so workflow orchestration can move to a supported deployment path later. Do not treat native n8n 2.x as production-ready until support, update, and security operations are reviewed for the deployment target.
+Prefect is the preferred candidate for a future Python-native reassessment because it provides local server/UI, run/task state, process execution, and schedules. It is **not adopted**: the selected 3.9.7 graph contains `orjson==3.13.0` and four unresolved OSV records. The workflow engine decision remains open until a supported exact dependency graph passes security and compatibility review. APScheduler remains a smaller fallback that would require application-owned run history, retry/approval workflows, and UI. See [ADR-005](../decisions/ADR-005-ORCHESTRATOR-REASSESSMENT.md).
