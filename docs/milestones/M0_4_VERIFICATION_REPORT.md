@@ -21,6 +21,7 @@ Pre-existing owner changes were present in `AGENTS.md`, backend engine, ADR-007,
 | npm candidate and engine query | `n8n@2.50.9`, Node `>=24.0.0`; local portable Node `v24.24.0`, npm `11.21.3` |
 | Exact lock audit resolution | 2,358 package entries; no installation/lifecycle scripts run |
 | Audit findings | 162 affected package entries: 32 Critical, 75 High, 53 Moderate, 2 Low; 138 npm advisory source IDs, 112 tied to Critical/High; 107 affected Critical/High package entries |
+| Historical audit comparison | R1 reported 163 affected entries; current result is 162. Counts are package findings, not unique vulnerabilities; difference alone does not prove remediation. |
 | Audit remediation offer | `n8n@1.123.107` semver-major downgrade; rejected |
 | Installation/runtime | n8n executable absent; port 5678 not listening |
 | PostgreSQL | No n8n DB/role provisioning or project DB change |
