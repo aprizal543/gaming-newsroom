@@ -1,0 +1,89 @@
+{
+  "name": "WF-00 System Health (unvalidated proposal)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e4144630-3cb0-4db5-a511-9e90e0a9c001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 180]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "e4144630-3cb0-4db5-a511-9e90e0a9c002",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 380]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const scheduled = Boolean($json.timestamp);\nconst bucket = scheduled ? new Date($json.timestamp).toISOString().slice(0, 16) : $execution.id;\nconst occurrence = `n8n-wf00-${scheduled ? bucket : `manual-${$execution.id}`}`;\nreturn { json: { occurrence, correlationId: `n8n-${$execution.id}`, workflowId: 'WF-00' } };"
+      },
+      "id": "e4144630-3cb0-4db5-a511-9e90e0a9c003",
+      "name": "Build Occurrence Identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/v1/workflows/WF-00/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Idempotency-Key", "value": "={{ $json.occurrence }}" },
+            { "name": "X-Request-ID", "value": "={{ $json.correlationId }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\"source\":\"n8n\",\"external_execution_id\":\"{{ $execution.id }}\"}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "e4144630-3cb0-4db5-a511-9e90e0a9c004",
+      "name": "Enqueue WF-00 (requires future scoped auth API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 280],
+      "notes": "Draft only. No authentication credential is configured. Existing operator token must not be used. The current API does not accept external_execution_id."
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Build Occurrence Identity", "type": "main", "index": 0 }]]
+    },
+    "Every 15 Minutes": {
+      "main": [[{ "node": "Build Occurrence Identity", "type": "main", "index": 0 }]]
+    },
+    "Build Occurrence Identity": {
+      "main": [[{ "node": "Enqueue WF-00 (requires future scoped auth API)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionOrder": "v1"
+  },
+  "versionId": "e4144630-3cb0-4db5-a511-9e90e0a9c005",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "Static M0.4 proposal only; security gate blocked, not imported or version-validated."
+  },
+  "tags": []
+}

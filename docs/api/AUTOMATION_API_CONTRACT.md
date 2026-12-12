@@ -4,6 +4,10 @@
 
 Automation reads use PostgreSQL. Mutation routes require `Authorization: Bearer <token>` backed by `AUTOMATION_API_TOKEN` with at least 32 characters. Missing or weak server configuration fails closed with HTTP 503; missing or incorrect credentials return HTTP 401. The token is compared in constant time and is never returned or logged. Dashboard LIVE mode reads health and automation GET endpoints without falling back to demo fixtures; dashboard write controls remain disabled.
 
+### Conditional n8n integration (not implemented)
+
+The M0.4 security gate currently blocks n8n installation and execution. The existing operator bearer token is not approved for n8n because it authorizes broad management mutations. Before any provider switch, add a narrowly scoped service identity and enqueue-only operation, durable external execution reference, and correlation mapping. Preserve the existing idempotency contract and enforce one schedule owner per workflow. Do not put credentials in workflow JSON or expose them to the browser. This section describes a required future boundary; it is not an available API contract.
+
 ## Routes
 
 | Method and route | Behavior | Status |

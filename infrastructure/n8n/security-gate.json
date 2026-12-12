@@ -1,9 +1,40 @@
 {
   "candidate": "n8n@2.50.9",
-  "checked_at": "2026-12-11",
-  "status": "BLOCKED",
-  "reason": "npm audit reports 163 vulnerable package entries (32 critical, 76 high, 53 moderate, 2 low). npm audit fix --dry-run reported the same counts and proposed no safe dependency changes.",
+  "checked_at": "2026-12-12",
+  "registry": "npm latest dist-tag",
+  "node_version_checked": "24.24.0",
+  "lockfile_version": 3,
+  "resolved_package_count": 2358,
+  "npm_audit": {
+    "vulnerable_package_entries": 162,
+    "unique_advisory_sources": 138,
+    "critical": 32,
+    "high": 75,
+    "moderate": 53,
+    "low": 2,
+    "high_critical_unique_advisory_sources": 112,
+    "direct_n8n_entry_severity": "high",
+    "direct_n8n_version": "2.50.9",
+    "suggested_npm_fix": "n8n@1.123.107 (semver-major downgrade; not accepted)"
+  },
+  "status": "N8N_SECURITY_GATE_BLOCKED",
   "installation_allowed": false,
   "execution_allowed": false,
-  "review_required": "Select a patched npm-published n8n release and repeat metadata, advisory, audit, and compatibility gates. Do not bypass this gate with --force or package overrides."
+  "reason": "The exact npm lock graph contains unresolved Critical and High audit findings. Reachability and exploitability have not been proven non-applicable for every affected path. The npm audit suggestion downgrades to 1.123.107 and is not a safe/current upgrade. Official n8n documentation states n8n 3.x is not distributed through npm and the official one-line installation requires Docker, which is prohibited in this environment.",
+  "runtime_evidence": {
+    "n8n_package_installed": false,
+    "listener_127_0_0_1_5678": false,
+    "database_provisioned": false,
+    "workflow_imported": false,
+    "workflow_executed": false
+  },
+  "owner_risk_acceptance": "none",
+  "required_to_reassess": [
+    "A supported distribution compatible with the no-Docker native Windows constraint",
+    "An exact audited dependency graph with no unresolved applicable Critical or High findings",
+    "Proof for any claimed non-applicability based on package path, configuration, and reachable feature evidence",
+    "A secure configuration and compatible isolated PostgreSQL migration/privilege plan",
+    "Owner decision for any commercial licensing scenario that lets clients configure workflows or access a hosted editor"
+  ],
+  "review": "Do not use --force, npm audit fix --force, unsupported overrides, npx latest, a global install, or a risk waiver to change this result."
 }

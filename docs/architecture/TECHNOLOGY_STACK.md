@@ -1,6 +1,6 @@
 # Technology Stack
 
-## Active M0.2 foundation
+## Active foundation (M0.3-R1 baseline; M0.4 reassessment)
 
 | Layer | Technology | State |
 |---|---|---|
@@ -18,7 +18,7 @@
 
 | Candidate | Status | Evidence |
 |---|---|---|
-| n8n native 2.50.9 | Inactive, never installed/executed | Historical audit counted 163 vulnerable package entries; security/lifecycle gate remains recorded. |
+| n8n native 2.50.9 | Reassessment permitted; security gate blocked; not installed/executed | Current exact graph audit recorded in M0.4 evidence; installation and execution remain prohibited until the gate passes. |
 | Prefect 3.9.7 | Inactive, resolver/audit only | M0.1 found unresolved orjson findings; prior report preserved. |
 | APScheduler 3.11.3 | Blocked, not added to dependencies | Upstream HIGH GHSA-2r6w-vc63-g3hx covers 3.x persistent job stores through 3.11.3; no patch found. |
 | n8n Cloud | Not used | Hosted/vendor-dependent, outside local-first scope. |

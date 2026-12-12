@@ -49,6 +49,10 @@ Opt-in native runtime (APScheduler tidak digunakan):
 
 The scheduler supports fixed intervals only and coalesces missed intervals to one due occurrence. Run/cancel/schedule mutation endpoints require the local bearer token; dashboard controls remain disabled. Native Linux invocation and its environment requirements are documented in [NATIVE_WORKFLOW_ENGINE.md](docs/architecture/NATIVE_WORKFLOW_ENGINE.md), but Linux operation is not verified.
 
+## M0.4 n8n reassessment
+
+n8n reassessment is owner-approved, but the exact dependency audit currently blocks installation and execution (`N8N_SECURITY_GATE_BLOCKED`). n8n is not installed, no listener or n8n database exists, and no workflows were imported or run. The native dispatcher, scheduler, worker, database state and API remain preserved fallbacks. See [security reassessment](docs/security/N8N_SECURITY_REASSESSMENT.md), [architecture decision](docs/decisions/ADR-008-N8N-HYBRID-ORCHESTRATION.md), and [M0.4 report](docs/milestones/M0_4_VERIFICATION_REPORT.md).
+
 Database readiness mengembalikan 503 bila koneksi proyek tidak tersedia. Provisioning aktif dan statusnya diverifikasi di [M0.2 verification report](docs/milestones/M0_2_VERIFICATION_REPORT.md). Petunjuk provisioning tetap di [M0_DATABASE_SETUP.md](docs/milestones/M0_DATABASE_SETUP.md); jangan mengirim password melalui chat.
 
 ## Dashboard
@@ -61,7 +65,7 @@ Database readiness mengembalikan 503 bila koneksi proyek tidak tersedia. Provisi
 - `/workflows`: registry prototype; tidak ada workflow yang benar-benar dijalankan dari UI.
 - Route lain tersedia sebagai halaman terbatas dengan status implementasi yang jelas.
 
-Mode LIVE tidak pernah beralih diam-diam ke fixture. Automation API menyediakan pembacaan status/workflow/run/schedule; autentikasi write belum tersedia, jadi kontrol perubahan data tetap nonaktif.
+Mode LIVE tidak pernah beralih diam-diam ke fixture. Automation API menyediakan pembacaan status/workflow/run/schedule; mutation API memerlukan bearer authentication, sedangkan kontrol perubahan di dashboard tetap nonaktif. Token operator yang ada tidak digunakan untuk n8n.
 
 ## Verifikasi
 
